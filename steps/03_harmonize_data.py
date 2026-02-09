@@ -231,12 +231,50 @@ pipeline = [
         group by city.geo_id, city.geo_name, city.total_population
         """,
     ),
+    View(
+        name="attractions",
+        columns=[
+            ViewColumn(name="geo_id"),
+            ViewColumn(name="geo_name"),
+            ViewColumn(name="aquarium_cnt"),
+            ViewColumn(name="zoo_cnt"),
+            ViewColumn(name="korean_restaurant_cnt"),
+        ],
+        query="""
+        select
+            city.geo_id,
+            city.geo_name,
+            count(case when category_main = 'Aquarium' THEN 1 END) aquarium_cnt,
+            count(case when category_main = 'Zoo' THEN 1 END) zoo_cnt,
+            count(case when category_main = 'Korean Restaurant' THEN 1 END) korean_restaurant_cnt,
+        from SNOWFLAKE_PUBLIC_DATA_FREE.PUBLIC_DATA_FREE.point_of_interest_index poi
+        join SNOWFLAKE_PUBLIC_DATA_FREE.PUBLIC_DATA_FREE.point_of_interest_addresses_relationships poi_add 
+            on poi_add.poi_id = poi.poi_id
+        join SNOWFLAKE_PUBLIC_DATA_FREE.PUBLIC_DATA_FREE.us_addresses address 
+            on address.address_id = poi_add.address_id
+        join major_us_cities city on city.geo_id = address.id_city
+        where true
+            and category_main in ('Aquarium', 'Zoo', 'Korean Restaurant')
+            and id_country = 'country/USA'
+        group by city.geo_id, city.geo_name
+        """,
+    )
     # Placeholder: Add new view definition here
 ]
 
 
-# entry point for PythonAPI
-root = Root(Session.builder.getOrCreate())
+
+connection_parameters = {
+    "account": "KGHDLOE-YPC36316",
+    "user": "jurl",
+    "password": "Rionegro480xnowflake",
+    "role": "ACCOUNTADMIN",
+    "warehouse": "QUICKSTART_WH",
+    "database": "QUICKSTART_COMMON",
+    "schema": "PUBLIC"
+}
+root = Root(Session.builder.configs(connection_parameters).create())
+
 
 # create views in Snowflake
 silver_schema = root.databases["quickstart_prod"].schemas["silver"]
@@ -245,3 +283,4 @@ silver_schema.user_defined_functions.create(
 )
 for view in pipeline:
     silver_schema.views.create(view, mode=CreateMode.or_replace)
+
